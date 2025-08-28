@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; }
+
+/* White card with shadow for black bg */
+.card-white {
+  @apply bg-white text-zinc-900 rounded-2xl shadow-2xl ring-1 ring-black/5;
+}
+
+.link-underline {
+  background-image: linear-gradient(currentColor,currentColor);
+  background-position: 0% 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 2px;
+  transition: background-size .2s;
+}
+.link-underline:hover { background-size: 100% 2px; }
