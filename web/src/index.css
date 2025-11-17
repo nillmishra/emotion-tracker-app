@@ -1,18 +1,54 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-* { box-sizing: border-box; }
-html, body, #root { height: 100%; }
+/* Add or merge this into your existing file */
+@layer base {
+  /* Ensure readable text in all inputs */
+  input, textarea, select {
+    @apply text-gray-900 placeholder-gray-500 bg-white;
+    color: #111827 !important;        /* force dark text */
+    background-color: #ffffff !important;
+    caret-color: #111827;              /* visible caret */
+  }
 
-/* White card with shadow for black bg */
-.card-white {
-  @apply bg-white text-zinc-900 rounded-2xl shadow-2xl ring-1 ring-black/5;
+  /* Dark mode variants */
+  .dark input, .dark textarea, .dark select {
+    @apply text-gray-100 placeholder-gray-400 bg-gray-800 border-gray-700;
+    color: #f9fafb !important;
+    background-color: #1f2937 !important; /* gray-800 */
+  }
+
+  /* Placeholders */
+  ::placeholder {
+    color: #9ca3af !important; /* gray-400 */
+    opacity: 1 !important;
+  }
+
+  /* Chrome/Safari autofill fix */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus,
+  textarea:-webkit-autofill,
+  select:-webkit-autofill {
+    -webkit-text-fill-color: #111827 !important;
+    transition: background-color 9999s ease-in-out 0s;
+    box-shadow: 0 0 0px 1000px #ffffff inset !important;
+  }
+
+  .dark input:-webkit-autofill,
+  .dark textarea:-webkit-autofill,
+  .dark select:-webkit-autofill {
+    -webkit-text-fill-color: #f9fafb !important;
+    box-shadow: 0 0 0px 1000px #1f2937 inset !important;
+  }
 }
 
-.link-underline {
-  background-image: linear-gradient(currentColor,currentColor);
-  background-position: 0% 100%;
-  background-repeat: no-repeat;
-  background-size: 0% 2px;
-  transition: background-size .2s;
+@layer components {
+  /* Reusable form control class */
+  .form-control {
+    @apply w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-500
+           focus:ring-2 focus:ring-blue-500 focus:border-transparent
+           dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-400 dark:border-gray-700;
+  }
 }
-.link-underline:hover { background-size: 100% 2px; }

@@ -1,11 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg width="200" height="200" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background Circle -->
+  <circle cx="100" cy="100" r="90" fill="url(#gradient1)" opacity="0.9"/>
+  
+  <!-- Gradient Definition -->
   <defs>
-    <linearGradient id="g" x1="0" x2="1">
-      <stop offset="0%" stop-color="#0ea5e9"/>
-      <stop offset="100%" stop-color="#22d3ee"/>
+    <linearGradient id="gradient1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#667eea;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#764ba2;stop-opacity:1" />
+    </linearGradient>
+    <linearGradient id="gradient2" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#f093fb;stop-opacity:1" />
+      <stop offset="100%" style="stop-color:#f5576c;stop-opacity:1" />
     </linearGradient>
   </defs>
-  <circle cx="32" cy="32" r="30" fill="url(#g)"/>
-  <path d="M22 28c0-5 4-9 9-9s9 4 9 9" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
-  <path d="M20 38c4 5 20 5 24 0" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round"/>
+  
+  <!-- Brain/Mind Symbol -->
+  <path d="M100 45 C75 45, 55 65, 55 90 C55 105, 62 118, 73 125 L73 140 C73 150, 80 155, 88 155 L112 155 C120 155, 127 150, 127 140 L127 125 C138 118, 145 105, 145 90 C145 65, 125 45, 100 45 Z" 
+        fill="white" opacity="0.95"/>
+  
+  <!-- Heart Symbol (representing care) -->
+  <path d="M100 80 C95 70, 85 68, 80 73 C75 78, 75 88, 85 98 L100 113 L115 98 C125 88, 125 78, 120 73 C115 68, 105 70, 100 80 Z" 
+        fill="url(#gradient2)" opacity="0.9"/>
+  
+  <!-- Chat Bubble Dots -->
+  <circle cx="85" cy="130" r="3" fill="#667eea"/>
+  <circle cx="100" cy="130" r="3" fill="#667eea"/>
+  <circle cx="115" cy="130" r="3" fill="#667eea"/>
 </svg>
