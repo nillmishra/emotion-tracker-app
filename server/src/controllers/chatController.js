@@ -2,35 +2,37 @@
 const Conversation = require('../models/Conversation');
 const geminiService = require('../services/geminiService');
 
-// Send message to AI
 const sendMessage = async (req, res, next) => {
   try {
     const { message, conversationId } = req.body;
     const userId = req.user._id;
 
     if (!message || !message.trim()) {
-      return res.status(400).json({ success: false, message: 'Message is required' });
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Message is required' 
+      });
     }
 
-    // Crisis detection
+    // Crisis detection - always handle first
     if (geminiService.detectCrisis(message)) {
       return res.status(200).json({
         success: true,
-        message: "I'm really concerned about you. Your safety is my top priority. Please reach out for immediate help.",
+        message: "I'm really concerned about you. Your safety is my top priority.\n\n🆘 Please reach out for immediate help:\n\n📞 **Suicide Prevention Lifeline: 988**\n📱 **Crisis Text Line: Text HOME to 741741**\n🚨 **Emergency: 911**\n\nYou matter, and professional help is available right now. 💜",
         needsCrisisSupport: true,
         crisisResources: {
-          hotline: process.env.EMERGENCY_HOTLINE || '988',
-          textLine: process.env.EMERGENCY_TEXT || '741741',
+          hotline: '988',
+          textLine: '741741',
           emergency: '911'
         }
       });
     }
 
     // Find or create conversation
-    let conversation = null;
-    if (conversationId) {
-      conversation = await Conversation.findOne({ _id: conversationId, userId });
-    }
+    let conversation = conversationId
+      ? await Conversation.findOne({ _id: conversationId, userId })
+      : null;
+
     if (!conversation) {
       conversation = await Conversation.create({
         userId,
@@ -39,52 +41,62 @@ const sendMessage = async (req, res, next) => {
     }
 
     // Save user message
-    const sentiment = geminiService.analyzeSentiment(message);
     conversation.messages.push({
       role: 'user',
       content: message,
       timestamp: new Date(),
-      metadata: { sentiment, crisisDetected: false }
+      metadata: { sentiment: geminiService.analyzeSentiment(message) }
     });
 
-    // Get Gemini response
+    // Get AI response - this now NEVER throws, always returns a response
+    console.log(`\n📨 Message: "${message.substring(0, 50)}..."`);
+    
     const aiResponse = await geminiService.getChatResponse(
       message,
       conversation.messages.slice(-10)
     );
 
-    if (aiResponse.error) {
-      await conversation.save();
-      return res.status(502).json({
-        success: false,
-        message: aiResponse.message,
-        error: true
-      });
-    }
+    const source = aiResponse.fromAPI ? '✅ Gemini API' : '⚠️ Fallback';
+    console.log(`📤 Source: ${aiResponse.model} ${source}`);
 
     // Save assistant message
     conversation.messages.push({
       role: 'assistant',
       content: aiResponse.message,
-      timestamp: new Date()
+      timestamp: new Date(),
+      metadata: {
+        model: aiResponse.model,
+        fromAPI: aiResponse.fromAPI
+      }
     });
     conversation.lastMessageAt = Date.now();
     await conversation.save();
 
+    // Send response - always success since fallback is guaranteed
     res.status(200).json({
       success: true,
       conversationId: conversation._id,
       message: aiResponse.message,
-      suggestedActions: aiResponse.suggestedActions || [],
-      needsCrisisSupport: false
+      suggestedActions: aiResponse.suggestedActions,
+      fromAPI: aiResponse.fromAPI,
+      model: aiResponse.model
     });
-  } catch (err) {
-    console.error('Chat sendMessage error:', err);
-    next(err);
+
+  } catch (error) {
+    console.error('❌ Chat error:', error.message);
+    
+    // This should rarely happen now - but just in case
+    res.status(200).json({
+      success: true,
+      message: "I'm here for you. How are you feeling today? 💜",
+      suggestedActions: ['Tell me more', 'I need help', 'Just chatting'],
+      fromAPI: false,
+      model: 'emergency-fallback'
+    });
   }
 };
 
-// Get user conversations
+// ... rest of the controller remains the same
 const getConversations = async (req, res, next) => {
   try {
     const userId = req.user._id;
@@ -94,23 +106,22 @@ const getConversations = async (req, res, next) => {
       .sort({ lastMessageAt: -1 })
       .limit(parseInt(limit))
       .skip((parseInt(page) - 1) * parseInt(limit))
-      .select('title lastMessageAt summary tags');
+      .select('title lastMessageAt');
 
-    const count = await Conversation.countDocuments({ userId, isActive: true });
+    const total = await Conversation.countDocuments({ userId, isActive: true });
 
-    res.status(200).json({
+    res.json({
       success: true,
       conversations,
-      totalPages: Math.ceil(count / limit),
+      totalPages: Math.ceil(total / limit),
       currentPage: parseInt(page),
-      total: count
+      total
     });
-  } catch (err) {
-    next(err);
+  } catch (error) {
+    next(error);
   }
 };
 
-// Get single conversation
 const getConversation = async (req, res, next) => {
   try {
     const conversation = await Conversation.findOne({
@@ -119,16 +130,18 @@ const getConversation = async (req, res, next) => {
     });
 
     if (!conversation) {
-      return res.status(404).json({ success: false, message: 'Conversation not found' });
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Conversation not found' 
+      });
     }
 
-    res.status(200).json({ success: true, conversation });
-  } catch (err) {
-    next(err);
+    res.json({ success: true, conversation });
+  } catch (error) {
+    next(error);
   }
 };
 
-// Delete conversation (soft delete)
 const deleteConversation = async (req, res, next) => {
   try {
     const conversation = await Conversation.findOne({
@@ -137,19 +150,21 @@ const deleteConversation = async (req, res, next) => {
     });
 
     if (!conversation) {
-      return res.status(404).json({ success: false, message: 'Conversation not found' });
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Conversation not found' 
+      });
     }
 
     conversation.isActive = false;
     await conversation.save();
 
-    res.status(200).json({ success: true, message: 'Conversation deleted successfully' });
-  } catch (err) {
-    next(err);
+    res.json({ success: true, message: 'Deleted successfully' });
+  } catch (error) {
+    next(error);
   }
 };
 
-// Generate summary (optional)
 const generateSummary = async (req, res, next) => {
   try {
     const conversation = await Conversation.findOne({
@@ -158,16 +173,19 @@ const generateSummary = async (req, res, next) => {
     });
 
     if (!conversation) {
-      return res.status(404).json({ success: false, message: 'Conversation not found' });
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Conversation not found' 
+      });
     }
 
     const summary = await geminiService.generateSummary(conversation.messages);
     conversation.summary = summary;
     await conversation.save();
 
-    res.status(200).json({ success: true, summary });
-  } catch (err) {
-    next(err);
+    res.json({ success: true, summary });
+  } catch (error) {
+    next(error);
   }
 };
 

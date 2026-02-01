@@ -1,115 +1,66 @@
-import React, { createContext, useState, useContext, useEffect } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react';
+import api, { setAuthToken } from '../services/api';
+import { auth } from '../services/auth';
 
-const AuthContext = createContext()
+const AuthContext = createContext();
+export const useAuth = () => useContext(AuthContext);
 
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error('useAuth must be used within AuthProvider')
-  }
-  return context
-}
+export const AuthProvider = ({ children }) => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-export function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(true)
-
-  // Check if user is logged in on mount (using localStorage for now)
+  // on load, if token exists try fetch /auth/me
   useEffect(() => {
-    const initAuth = () => {
-      const savedUser = localStorage.getItem('user')
-      if (savedUser) {
-        try {
-          setUser(JSON.parse(savedUser))
-        } catch (error) {
-          console.error('Failed to parse user data:', error)
-          localStorage.removeItem('user')
+    const token = localStorage.getItem('token');
+    if (token) setAuthToken(token);
+    (async () => {
+      try {
+        if (token) {
+          const me = await auth.me();
+          setUser(me.user);
         }
+      } catch (_) {
+        setAuthToken(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false)
-    }
-
-    // Simulate loading delay
-    setTimeout(initAuth, 500)
-  }, [])
+    })();
+  }, []);
 
   const login = async (email, password) => {
     try {
-      setLoading(true)
-      
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      // Mock user data
-      const userData = {
-        id: Date.now(),
-        name: email.split('@')[0],
-        email: email,
-      }
-      
-      setUser(userData)
-      localStorage.setItem('user', JSON.stringify(userData))
-      
-      return { success: true }
-    } catch (error) {
-      console.error('Login error:', error)
-      return { success: false, error: 'Login failed' }
+      setLoading(true);
+      const res = await auth.login(email, password);
+      setUser(res.user);
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e.response?.data?.message || 'Login failed' };
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
-  const register = async (userData) => {
+  const register = async (data) => {
     try {
-      setLoading(true)
-      
-      // Simulate API call delay
-      await new Promise(resolve => setTimeout(resolve, 1000))
-      
-      // Mock user data
-      const newUser = {
-        id: Date.now(),
-        name: userData.name,
-        email: userData.email,
-      }
-      
-      setUser(newUser)
-      localStorage.setItem('user', JSON.stringify(newUser))
-      
-      return { success: true }
-    } catch (error) {
-      console.error('Register error:', error)
-      return { success: false, error: 'Registration failed' }
+      setLoading(true);
+      const res = await auth.register(data);
+      setUser(res.user);
+      return { success: true };
+    } catch (e) {
+      return { success: false, error: e.response?.data?.message || 'Registration failed' };
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
-  const logout = () => {
-    setUser(null)
-    localStorage.removeItem('user')
-  }
+  const logout = async () => {
+    await auth.logout();
+    setUser(null);
+  };
 
-  const updateProfile = async (updates) => {
-    try {
-      const updatedUser = { ...user, ...updates }
-      setUser(updatedUser)
-      localStorage.setItem('user', JSON.stringify(updatedUser))
-      return { success: true }
-    } catch (error) {
-      console.error('Update profile error:', error)
-      return { success: false, error: 'Update failed' }
-    }
-  }
-
-  const value = {
-    user,
-    loading,
-    login,
-    register,
-    logout,
-    updateProfile,
-  }
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
+  return (
+    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
+  );
+};

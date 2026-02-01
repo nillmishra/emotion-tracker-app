@@ -2,53 +2,71 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Add or merge this into your existing file */
-@layer base {
-  /* Ensure readable text in all inputs */
-  input, textarea, select {
-    @apply text-gray-900 placeholder-gray-500 bg-white;
-    color: #111827 !important;        /* force dark text */
-    background-color: #ffffff !important;
-    caret-color: #111827;              /* visible caret */
-  }
-
-  /* Dark mode variants */
-  .dark input, .dark textarea, .dark select {
-    @apply text-gray-100 placeholder-gray-400 bg-gray-800 border-gray-700;
-    color: #f9fafb !important;
-    background-color: #1f2937 !important; /* gray-800 */
-  }
-
-  /* Placeholders */
-  ::placeholder {
-    color: #9ca3af !important; /* gray-400 */
-    opacity: 1 !important;
-  }
-
-  /* Chrome/Safari autofill fix */
-  input:-webkit-autofill,
-  input:-webkit-autofill:hover,
-  input:-webkit-autofill:focus,
-  textarea:-webkit-autofill,
-  select:-webkit-autofill {
-    -webkit-text-fill-color: #111827 !important;
-    transition: background-color 9999s ease-in-out 0s;
-    box-shadow: 0 0 0px 1000px #ffffff inset !important;
-  }
-
-  .dark input:-webkit-autofill,
-  .dark textarea:-webkit-autofill,
-  .dark select:-webkit-autofill {
-    -webkit-text-fill-color: #f9fafb !important;
-    box-shadow: 0 0 0px 1000px #1f2937 inset !important;
-  }
-}
-
+/* Cross-browser styled range slider */
 @layer components {
-  /* Reusable form control class */
-  .form-control {
-    @apply w-full p-3 rounded-lg border border-gray-300 bg-white text-gray-900 placeholder-gray-500
-           focus:ring-2 focus:ring-blue-500 focus:border-transparent
-           dark:bg-gray-800 dark:text-gray-100 dark:placeholder-gray-400 dark:border-gray-700;
+  .range {
+    @apply w-full cursor-pointer outline-none;
+    position: relative;
+    height: 0.75rem;                /* same as track height */
+    border-radius: 9999px;
+    background: #e5e7eb;            /* gray-200 fallback */
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  /* WebKit (Chrome, Edge, Safari) */
+  .range::-webkit-slider-runnable-track {
+    height: 0.75rem;
+    border-radius: 9999px;
+    background: transparent;        /* we paint progress on input background */
+  }
+  .range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #2563eb;            /* blue-600 */
+    border: 2px solid #ffffff;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    /* no negative margin; align via track height */
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+  }
+
+  /* Firefox */
+  .range::-moz-range-track {
+    height: 0.75rem;
+    border-radius: 9999px;
+    background: #e5e7eb;
+  }
+  .range::-moz-range-progress {
+    height: 0.75rem;
+    border-radius: 9999px;
+    background: #3b82f6;            /* blue-500 progress */
+  }
+  .range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+    background: #2563eb;            /* blue-600 */
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    cursor: pointer;
+  }
+
+  /* Dark mode */
+  .dark .range {
+    background: #374151;            /* gray-700 */
+  }
+  .dark .range::-moz-range-track {
+    background: #374151;
+  }
+  .dark .range::-moz-range-progress {
+    background: #60a5fa;            /* blue-400 */
+  }
+  .dark .range::-webkit-slider-thumb {
+    background: #60a5fa;            /* blue-400 */
   }
 }

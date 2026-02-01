@@ -1,16 +1,8 @@
-import React from 'react'
-import { Navigate, Outlet } from 'react-router-dom'
-import { useAuth } from '../../context/AuthContext'
-import Loader from './Loader'
+// components/common/PrivateRoute.jsx (if you use it)
+import { Navigate, Outlet } from 'react-router-dom';
 
-const PrivateRoute = () => {
-  const { isAuthenticated, loading } = useAuth()
-
-  if (loading) {
-    return <Loader />
-  }
-
-  return isAuthenticated ? <Outlet /> : <Navigate to="/login" replace />
+export default function PrivateRoute() {
+  const token = localStorage.getItem('token');
+  // Optionally also check user context if you want
+  return token ? <Outlet /> : <Navigate to="/login" replace />;
 }
-
-export default PrivateRoute

@@ -1,31 +1,36 @@
-import { useState } from 'react'
-import Header from '../components/common/Header'
+import { useState } from "react";
+import Header from "../components/common/Header";
 
 function MoodJournal() {
-  const [mood, setMood] = useState(5)
-  const [notes, setNotes] = useState('')
+  const [mood, setMood] = useState(5);
+  const [notes, setNotes] = useState("");
 
   const getMoodEmoji = () => {
-    if (mood <= 2) return '😔'
-    if (mood <= 4) return '😕'
-    if (mood <= 6) return '😐'
-    if (mood <= 8) return '🙂'
-    return '😊'
-  }
+    if (mood <= 2) return "😔";
+    if (mood <= 4) return "😕";
+    if (mood <= 6) return "😐";
+    if (mood <= 8) return "🙂";
+    return "😊";
+  };
 
   const handleSubmit = (e) => {
-    e.preventDefault()
-    alert(`Mood saved: ${mood}/10\nNotes: ${notes || 'None'}`)
-    setNotes('')
-  }
+    e.preventDefault();
+    alert(`Mood saved: ${mood}/10\nNotes: ${notes || "None"}`);
+    setNotes("");
+  };
+
+  // percent for progress fill (1..10 mapped to 0..100)
+  const percent = ((mood - 1) / 9) * 100;
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      
+
       <div className="max-w-4xl mx-auto p-6">
         <h1 className="text-3xl font-bold text-gray-800 mb-2">Mood Journal</h1>
-        <p className="text-gray-600 mb-8">Track your emotional wellness journey</p>
+        <p className="text-gray-600 mb-8">
+          Track your emotional wellness journey
+        </p>
 
         <div className="bg-white rounded-lg shadow-lg p-8">
           <form onSubmit={handleSubmit} className="space-y-6">
@@ -36,15 +41,23 @@ function MoodJournal() {
               </label>
               <div className="text-center mb-4">
                 <span className="text-6xl">{getMoodEmoji()}</span>
-                <p className="text-4xl font-bold text-blue-600 mt-2">{mood}/10</p>
+                <p className="text-4xl font-bold text-blue-600 mt-2">
+                  {mood}/10
+                </p>
               </div>
+
               <input
                 type="range"
                 min="1"
                 max="10"
+                step="1"
                 value={mood}
-                onChange={(e) => setMood(parseInt(e.target.value))}
-                className="w-full h-3 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
+                onChange={(e) => setMood(Number(e.target.value))}
+                onInput={(e) => setMood(Number(e.target.value))} // fixes some browsers that fire only onInput while dragging
+                className="range relative z-10"
+                style={{
+                  background: `linear-gradient(to right, #3b82f6 ${percent}%, #e5e7eb ${percent}%)`,
+                }}
               />
               <div className="flex justify-between text-sm text-gray-500 mt-2">
                 <span>😔 Very Bad</span>
@@ -60,7 +73,7 @@ function MoodJournal() {
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900 bg-white placeholder-gray-500"
                 rows="4"
                 placeholder="What's on your mind? How was your day?"
               />
@@ -87,7 +100,7 @@ function MoodJournal() {
         </div>
       </div>
     </div>
-  )
+  );
 }
 
-export default MoodJournal
+export default MoodJournal;

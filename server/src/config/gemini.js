@@ -1,84 +1,170 @@
 // server/src/config/gemini.js
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
+// Check API key
 if (!process.env.GEMINI_API_KEY) {
-  console.warn('⚠️ GEMINI_API_KEY is not set');
+  console.error('❌ GEMINI_API_KEY is not set in environment variables!');
+  console.error('   Add GEMINI_API_KEY=your_key to your .env file');
 }
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
+// Initialize only if API key exists
+const genAI = process.env.GEMINI_API_KEY 
+  ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY) 
+  : null;
 
-// List models from your key (v1) and filter those that support generateContent
-async function listSupportedModels() {
+// State
+let selectedModel = null;
+let modelInstance = null;
+let initializationError = null;
+let isInitialized = false;
+
+async function listModels() {
+  if (!process.env.GEMINI_API_KEY) {
+    throw new Error('GEMINI_API_KEY not configured');
+  }
+
   try {
-    const resp = await fetch(`https://generativelanguage.googleapis.com/v1/models?key=${process.env.GEMINI_API_KEY}`);
-    const data = await resp.json();
-    const models = Array.isArray(data.models) ? data.models : [];
-    const usable = models
-      .filter(m => (m.supportedGenerationMethods || []).includes('generateContent'))
-      .map(m => m.name); // example: "models/gemini-1.5-flash" or "models/gemini-1.5-pro-latest"
-    return usable;
-  } catch (err) {
-    console.error('Model list error:', err?.message || err);
-    return [];
-  }
-}
-
-function normalizeModelName(name) {
-  // Accept "gemini-1.5-flash" -> "models/gemini-1.5-flash"
-  if (!name) return null;
-  return name.startsWith('models/') ? name : `models/${name}`;
-}
-
-let SELECTED_MODEL = null;
-
-async function pickModel() {
-  const preferred = process.env.GEMINI_MODEL; // e.g., "gemini-1.5-flash" or "gemini-1.5-pro-latest"
-  const usable = await listSupportedModels();
-
-  if (usable.length === 0) {
-    console.error('❌ No usable Gemini models found for this API key/project.');
-    return null;
-  }
-
-  if (preferred) {
-    const candidate = normalizeModelName(preferred);
-    if (usable.includes(candidate)) {
-      console.log(`✅ Using configured Gemini model: ${candidate}`);
-      return candidate;
-    } else {
-      console.warn(`⚠️ Configured GEMINI_MODEL "${preferred}" not in your allowed models. Falling back.`);
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1/models?key=${process.env.GEMINI_API_KEY}`
+    );
+    
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error?.message || 'Failed to list models');
     }
+    
+    const data = await response.json();
+    return (data.models || [])
+      .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
+      .map(m => m.name);
+  } catch (error) {
+    console.error('❌ Failed to list models:', error.message);
+    throw error;
   }
-
-  // Fallback: pick the first usable model (often a "-latest" alias)
-  console.log('✅ Using fallback Gemini model:', usable[0]);
-  return usable[0];
 }
 
-const getModel = () => {
-  if (!SELECTED_MODEL) {
-    throw new Error('Gemini model not selected yet. Call testConnection() first.');
-  }
-  return genAI.getGenerativeModel({ model: SELECTED_MODEL });
-};
-
-const testConnection = async () => {
-  try {
-    SELECTED_MODEL = await pickModel();
-    if (!SELECTED_MODEL) return false;
-
-    const model = getModel();
-    const result = await model.generateContent({
-      contents: [{ role: 'user', parts: [{ text: 'ping' }]}]
-    });
-    await result.response.text();
-    console.log(`✅ Gemini model ready: ${SELECTED_MODEL}`);
+async function initialize() {
+  if (isInitialized && modelInstance) {
+    console.log('✅ Gemini already initialized');
     return true;
-  } catch (err) {
-    console.error('❌ Gemini test failed:', err?.message || err);
-    SELECTED_MODEL = null;
-    return false;
   }
-};
 
-module.exports = { getModel, testConnection, listSupportedModels };
+  console.log('\n🔄 Initializing Gemini API...');
+  
+  if (!process.env.GEMINI_API_KEY) {
+    initializationError = 'GEMINI_API_KEY not configured';
+    throw new Error(initializationError);
+  }
+  
+  console.log(`   API Key: ${process.env.GEMINI_API_KEY.substring(0, 10)}...`);
+  
+  try {
+    // Get available models
+    const models = await listModels();
+    console.log(`   Available models: ${models.length}`);
+    
+    if (models.length === 0) {
+      throw new Error('No models available for this API key');
+    }
+    
+    // Select model (prefer flash for speed)
+    // In the initialize() function, change the preferred models order:
+const preferred = [
+  'models/gemini-1.5-flash-exp',  // Higher free limits
+  'models/gemini-1.5-flash',     // Fallback
+  'models/gemini-1.5-pro-exp',
+  'models/gemini-1.5-pro',
+  'models/gemini-pro'
+];
+    
+    selectedModel = preferred.find(m => models.includes(m));
+    
+    if (!selectedModel) {
+      // Try without prefix
+      const preferredShort = ['gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-pro'];
+      for (const short of preferredShort) {
+        const found = models.find(m => m.includes(short));
+        if (found) {
+          selectedModel = found;
+          break;
+        }
+      }
+    }
+    
+    if (!selectedModel) {
+      selectedModel = models[0];
+    }
+    
+    console.log(`   Selected: ${selectedModel}`);
+    
+    // Create model instance - remove "models/" prefix for SDK
+    const modelName = selectedModel.replace('models/', '');
+    modelInstance = genAI.getGenerativeModel({ 
+      model: modelName,
+      generationConfig: {
+        temperature: 0.7,
+        topK: 40,
+        topP: 0.95,
+        maxOutputTokens: 1024,
+      }
+    });
+    
+    // Test the model
+    console.log('   Testing connection...');
+    const result = await modelInstance.generateContent('Reply with just: OK');
+    const response = result.response.text();
+    console.log(`   Test response: "${response.trim()}"`);
+    
+    isInitialized = true;
+    initializationError = null;
+    console.log(`✅ Gemini API ready: ${selectedModel}\n`);
+    return true;
+    
+  } catch (error) {
+    console.error('❌ Gemini initialization failed:', error.message);
+    selectedModel = null;
+    modelInstance = null;
+    isInitialized = false;
+    initializationError = error.message;
+    throw error;
+  }
+}
+
+// Alias for testConnection
+async function testConnection() {
+  return initialize();
+}
+
+function getModel() {
+  if (!modelInstance) {
+    throw new Error(initializationError || 'Gemini not initialized. Server may still be starting up.');
+  }
+  return modelInstance;
+}
+
+function isReady() {
+  return isInitialized && modelInstance !== null;
+}
+
+function getModelName() {
+  return selectedModel;
+}
+
+function getError() {
+  return initializationError;
+}
+
+// Export listModels for the routes
+async function listSupportedModels() {
+  return listModels();
+}
+
+module.exports = {
+  initialize,
+  testConnection,  // Added this export
+  getModel,
+  isReady,
+  getModelName,
+  getError,
+  listSupportedModels  // Added this export
+};

@@ -128,7 +128,7 @@ function Emergency() {
         {/* Return Home */}
         <div className="text-center">
           <Link
-            to="/"
+            to="/dashboard"
             className="inline-block px-8 py-3 bg-white text-gray-800 rounded-lg hover:bg-gray-100 font-semibold shadow-lg transition-colors"
           >
             ← Return to Home
